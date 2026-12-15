@@ -12,6 +12,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /app
 
 COPY Cargo.toml Cargo.lock ./
+COPY .cargo/config.toml ./.cargo/config.toml
 
 # Create dummy main.rs to allow building deps
 RUN mkdir src && echo "fn main() {}" > src/main.rs
