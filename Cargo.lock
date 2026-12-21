@@ -789,7 +789,7 @@ dependencies = [
 [[package]]
 name = "casper-rust-wasm-sdk"
 version = "2.2.2"
-source = "git+https://github.com/casper-ecosystem/rustSDK?branch=dev#6a8de5fd63475f7cbda771bc4b251a481d01a75f"
+source = "git+https://github.com/casper-ecosystem/rustSDK?branch=dev#de1ba2472b0a32f441b9fcd257d0393fbf590cf9"
 dependencies = [
  "async-trait",
  "base16",
