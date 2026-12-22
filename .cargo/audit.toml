@@ -1,3 +1,9 @@
-# Second opinion on the lockfile. Ignore list must stay aligned with .deny.toml [advisories].
+# cargo-audit ignore list. Vulnerability ignores stay aligned with deny.toml [advisories].
+# Unmaintained crates below are transitive; deny uses unmaintained = "workspace".
 [advisories]
-ignore = ["RUSTSEC-2026-0387", "RUSTSEC-2026-0620"]
+ignore = [
+    "RUSTSEC-2026-0387",
+    "RUSTSEC-2026-0542",
+    "RUSTSEC-2026-0543",
+    "RUSTSEC-2024-0436",
+]

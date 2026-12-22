@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.5] - 2026-12-22
+
+### Changed
+
+- Refresh embedded `wasm/wasm.wasm`
+- Casper SDK: `casper-rust-wasm-sdk` 2.2.4, `casper-types` 8, client patch `casper_2.2.4`
+- Dependency floor refresh
+- MCP sidecar: `rmcp` 3.16
+
 ## [1.2.4] - 2026-11-23
 
 Changed
@@ -76,7 +85,8 @@ First public release.
 - Optional Cargo features select chain support (`casper` default; `all` for full image builds)
 - `k256` remains on 0.13.4 (cosmrs / ethers / casper-types require `^0.13`)
 
-[Unreleased]: https://github.com/Interchouette-ITC/kms-secp256k1-api/compare/v1.2.4...HEAD
+[Unreleased]: https://github.com/Interchouette-ITC/kms-secp256k1-api/compare/v1.2.5...HEAD
+[1.2.5]: https://github.com/Interchouette-ITC/kms-secp256k1-api/compare/v1.2.4...v1.2.5
 [1.2.4]: https://github.com/Interchouette-ITC/kms-secp256k1-api/compare/v1.2.3...v1.2.4
 [1.2.3]: https://github.com/Interchouette-ITC/kms-secp256k1-api/compare/v1.2.2...v1.2.3
 [1.2.2]: https://github.com/Interchouette-ITC/kms-secp256k1-api/compare/v1.2.1...v1.2.2

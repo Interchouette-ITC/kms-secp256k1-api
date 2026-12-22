@@ -54,10 +54,10 @@ fn format_cmd(label: &str, code: i32, out: &str, err: &str) -> String {
 
 fn make_args(target: &str, features: Option<&str>) -> Vec<String> {
     let mut args = vec![target.to_string()];
-    if let Some(f) = features {
-        if !f.is_empty() {
-            args.push(format!("FEATURES={f}"));
-        }
+    if let Some(f) = features
+        && !f.is_empty()
+    {
+        args.push(format!("FEATURES={f}"));
     }
     args
 }
@@ -206,7 +206,7 @@ pub fn docker_run() -> String {
     make_target("docker-run", None)
 }
 
-/// Detached test compose (Make `docker-run-test` is foreground — MCP adds `-d`).
+/// Detached test compose (Make `docker-run-test` is foreground; MCP adds `-d`).
 pub fn docker_run_test() -> String {
     if let Some(msg) = refuse_unsafe_host_binds("kms_docker_run_test") {
         return msg;
@@ -344,12 +344,12 @@ fn ensure_api_release_bin(features: &str) -> Result<std::path::PathBuf, String> 
 }
 
 /// Start host API in background with mock KMS (`TESTING_MODE=true`).
-/// Builds (if needed) then execs `target/release/kms-secp256k1-api` — never long-lived `cargo run`.
+/// Builds (if needed) then execs `target/release/kms-secp256k1-api` - never long-lived `cargo run`.
 pub fn api_start(features: Option<&str>, port: Option<u16>) -> String {
-    if let Some(existing) = read_api_pid() {
-        if process_alive(existing) {
-            return format!("host API already running (pid {existing})");
-        }
+    if let Some(existing) = read_api_pid()
+        && process_alive(existing)
+    {
+        return format!("host API already running (pid {existing})");
     }
     if let Err(e) = fs::create_dir_all(run_dir()) {
         return format!("cannot create run dir: {e}");
