@@ -79,8 +79,6 @@ cosmrs = { version = "0.22.0", default-features = false, features = [
 [patch.crates-io]
 casper-client = { version = "5", git = "https://github.com/gRoussac/casper-client-rs", branch = "casper_2.2.4" }
 casper-types = { git = "https://github.com/casper-network/casper-node", branch = "dev" }
-casper-binary-port = { git = "https://github.com/casper-network/casper-node", branch = "dev" }
-casper-binary-port-access = { git = "https://github.com/gRoussac/casper-binary-port-client", branch = "dev" }
 
 [dev-dependencies]
 tower = "0.5.3"

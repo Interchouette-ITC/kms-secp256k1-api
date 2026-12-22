@@ -6194,13 +6194,3 @@ dependencies = [
  "log",
  "simd-adler32",
 ]
-
-[[patch.unused]]
-name = "casper-binary-port"
-version = "1.2.1"
-source = "git+https://github.com/casper-network/casper-node?branch=dev#821c2f065f2550df1a94ef34879d6b7ba6872316"
-
-[[patch.unused]]
-name = "casper-binary-port-access"
-version = "0.1.0"
-source = "git+https://github.com/gRoussac/casper-binary-port-client?branch=dev#90bab24cff84f70431eac1d94b2a439b7f02da5f"
