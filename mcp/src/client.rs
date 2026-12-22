@@ -29,14 +29,14 @@ async fn text_or_err(result: Result<reqwest::Response, reqwest::Error>) -> Strin
 
 pub async fn hello(message: Option<&str>) -> String {
     let mut url = format!("{}/", api_base_url().trim_end_matches('/'));
-    if let Some(m) = message {
-        if !m.is_empty() {
-            url = format!(
-                "{}?message={}",
-                url.trim_end_matches('/'),
-                urlencoding_lite(m)
-            );
-        }
+    if let Some(m) = message
+        && !m.is_empty()
+    {
+        url = format!(
+            "{}?message={}",
+            url.trim_end_matches('/'),
+            urlencoding_lite(m)
+        );
     }
     text_or_err(client().get(&url).send().await).await
 }
