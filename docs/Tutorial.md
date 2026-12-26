@@ -9,6 +9,8 @@ This service is designed to run securely inside Docker and connects to **AWS KMS
 
 Docker Hub / GHCR image tags and publish flow: [`docker/README.md`](../docker/README.md).
 
+Key-migration runbook: [`secp256k1-retirement-runbook.md`](secp256k1-retirement-runbook.md). Bitcoin tracking note: [`bitcoin-post-secp256k1.md`](bitcoin-post-secp256k1.md).
+
 <details>
   <summary><strong><code>Overview</code></strong></summary>
 
