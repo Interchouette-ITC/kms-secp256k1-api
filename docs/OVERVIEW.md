@@ -8,6 +8,8 @@ Currently **AWS KMS only** - other KMS backends are not supported.
 
 You can find here the [Rust Code documentation](https://interchouette-itc.github.io/kms-secp256k1-api/kms_secp256k1_api).
 
+Operator and research notes: [`secp256k1-retirement-runbook.md`](secp256k1-retirement-runbook.md) (key migration if a chain or KMS retires secp256k1) and [`bitcoin-post-secp256k1.md`](bitcoin-post-secp256k1.md) (Bitcoin SHRINCS / P-521 tracking; this API has no Bitcoin mode).
+
 ## Swagger UI
 
 ![KMS secp256k1 API](https://github.com/Interchouette-ITC/kms-secp256k1-api/blob/dev/docs/images/Swagger-UI.png)

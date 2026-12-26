@@ -474,7 +474,7 @@ version-show:
 	echo ""; \
 	echo "When creating a GitHub Release, use the Tag field (not only the title)."
 
-# Bump root + mcp Cargo.toml, then refresh lockfiles (required for --locked CI).
+# Bump root + mcp Cargo.toml and the MCP compose default image tag, then refresh lockfiles (required for --locked CI).
 # MCP serverInfo.version comes from env!("CARGO_PKG_VERSION"); no source attr to edit.
 define version-apply
 	@current="$(APP_VERSION)"; \
@@ -484,9 +484,10 @@ define version-apply
 	sed -i "s/^version = \"$$current\"/version = \"$$new\"/" mcp/Cargo.toml; \
 	cargo metadata --format-version 1 --no-deps >/dev/null; \
 	cargo metadata --manifest-path mcp/Cargo.toml --format-version 1 --no-deps >/dev/null; \
+	sed -i -E "s#(KMS_MCP_IMAGE:-kms-secp256k1-api-mcp:)[0-9]+\.[0-9]+\.[0-9]+#\1$$new#" $(COMPOSE_MCP); \
 	cargo check --all --locked --no-default-features --features all -q; \
 	cargo check --manifest-path mcp/Cargo.toml --locked -q; \
-	echo "Version $$current → $$new (tomls + both Cargo.lock)"
+	echo "Version $$current → $$new (tomls + both Cargo.lock + $(COMPOSE_MCP))"
 endef
 
 version-bump-patch:

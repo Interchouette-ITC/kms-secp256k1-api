@@ -1,5 +1,9 @@
 # kms-secp256k1-api
 
+<p align="center">
+  <img src="images/logo.png" alt="kms-secp256k1-api logo: blue elephant wearing a KMS blanket with a keyhole" width="320" />
+</p>
+
 AWS KMS-backed HTTP API for secp256k1 key operations (Ethereum, Cosmos, Casper) and Docker deployment.
 
 Canonical repo: [Interchouette-ITC/kms-secp256k1-api](https://github.com/Interchouette-ITC/kms-secp256k1-api).
@@ -12,6 +16,8 @@ Canonical repo: [Interchouette-ITC/kms-secp256k1-api](https://github.com/Interch
 | [`signing-profiles.md`](signing-profiles.md) | secp256k1 default, opt-in P-521, ML-DSA-65 extension point |
 | [`Tutorial.md`](Tutorial.md) | Tutorial |
 | [`mcp.md`](mcp.md) | MCP sidecar (Make/LocalStack + HTTP tools) |
+| [`bitcoin-post-secp256k1.md`](bitcoin-post-secp256k1.md) | Bitcoin SHRINCS / P-521 tracking and custody gaps (#109) |
+| [`secp256k1-retirement-runbook.md`](secp256k1-retirement-runbook.md) | Operator runbook: retire secp256k1 keys and migrate (#110) |
 | [`CHANGELOG.md`](CHANGELOG.md) | Semver notes |
 | [`docker/README.md`](../docker/README.md) | Image tags and registries |
 | `make doc` → rustdoc | [GitHub Pages](https://interchouette-itc.github.io/kms-secp256k1-api/kms_secp256k1_api) |
