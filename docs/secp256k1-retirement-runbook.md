@@ -17,7 +17,7 @@ Issue: [#110](https://github.com/Interchouette-ITC/kms-secp256k1-api/issues/110)
 - Asymmetric KMS keys have **no automatic rotation**. Rotation is “create a new key and move callers.”
 - This API’s `CreateKey` always requests `ECC_SECG_P256K1`, `SIGN_VERIFY`, origin `AWS_KMS` (`src/services/aws_kms_client_service.rs`).
 - Sign and verify always use `ECDSA_SHA_256` and `MessageType::Digest`.
-- `POST /createKey` returns `public_key` and `address` only. It does **not** return the KMS key id. Record the key id from AWS (`DescribeKey` / console) or from `GET /listKeys` when `LIST_MODE=true`.
+- `POST /createKey` returns `public_key` and `address` only. It does **not** return the KMS key id. Record the key id from AWS (`DescribeKey` / console). `GET /listKeys` can show key ids for enabled keys only.
 - Aliases are the chain address or Casper public key: `alias/<address-or-pubkey>`. Signing resolves `alias/{key}`.
 - `DELETE /deleteKey` requires `DELETE_MODE=true`. It deletes the alias, then calls `ScheduleKeyDeletion` with a **7-day** pending window. AWS allows 7–30 days; the default outside this API is 30. A key pending deletion cannot sign. Deletion can be cancelled until the window ends. After that the key material is gone. [Delete an AWS KMS key](https://docs.aws.amazon.com/kms/latest/developerguide/deleting-keys.html) (retrieved 26 Dec 2026).
 - Prefer **disable** over delete while any funds, pending transactions, or rollback needs remain. This API has no disable endpoint; use the AWS console, CLI, or IAM.
@@ -173,7 +173,8 @@ Use disposable keys and worthless assets until §7 rehearsal has passed.
 
 For each chain mode this deployment runs:
 
-1. Use AWS `ListAliases` (or an equivalent AWS-side inventory) to enumerate all aliases; `/listKeys` is only an enabled-asymmetric-key view and is insufficient for a complete migration inventory. Skip `alias/aws/`.
+1. Use AWS `ListAliases` (or an equivalent AWS-side inventory) to enumerate all aliases. `/listKeys` is only an enabled-asymmetric-key view and is insufficient for a complete migration inventory. Skip `alias/aws/`.
+2. For each alias record: alias, KMS key id, key spec, key state, public key, chain address, account-hash (Casper), balances, staking, allowances, pending nonces/sequences, and owners.
 3. Mark keys that must keep signing until a named on-chain transaction is final.
 
 `/createKey` does not return `key_id`. Fill that column from KMS, not from the create response.
@@ -228,7 +229,7 @@ When #108 lands, a P-521 (or other) profile will be a **new** key spec. Do not p
 
 **Casper**
 
-1. If the account should keep its account hash: while the secp256k1 key can still sign, submit the key-management transaction that adds the replacement associated key and sets weights/thresholds. This API can sign that transaction only if the replacement key is also secp256k1 **or** another system signs the new key’s part.
+1. If the account should keep its account hash: while the secp256k1 key can still sign, submit the key-management transaction that adds the replacement associated key and sets weights/thresholds. The existing secp256k1 key signs that transaction. The new associated key is a public-key payload and does not need to sign the add-key transaction. If the replacement key is Ed25519, a separate Ed25519-capable signer is needed only for later transactions authorized solely by that key.
 2. If moving to a new account: transfer the main purse (and other purses) to the new public key.
 3. On-chain change is final when the key-management or transfer transaction is executed and the old key’s weight is zero or the old purse is empty.
 4. Do not remove the last key that meets the key-management threshold.
