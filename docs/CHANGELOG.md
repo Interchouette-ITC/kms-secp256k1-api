@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Docs: Bitcoin post-secp256k1 tracking note ([#109](https://github.com/Interchouette-ITC/kms-secp256k1-api/issues/109))
+- Docs: secp256k1 retirement and key-migration runbook ([#110](https://github.com/Interchouette-ITC/kms-secp256k1-api/issues/110))
+
 ## [1.2.5] - 2026-12-22
 
 ### Changed
