@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"mod":["mock_casper_keys_service","mock_cosmos_keys_service","mock_ethereum_keys_service","mock_keys_service","mock_kms_client_service"]};
+window.SIDEBAR_ITEMS = {"mod":["mock_casper_keys_service","mock_cosmos_keys_service","mock_ethereum_keys_service","mock_generic_kms","mock_keys_service","mock_kms_client_service"]};

@@ -8,6 +8,7 @@ pub mod create_keypair;
 pub mod delete_key;
 #[cfg(all(test, feature = "ethereum"))]
 pub mod eth;
+pub mod generic_signing;
 #[cfg(test)]
 pub mod hello;
 #[cfg(test)]

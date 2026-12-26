@@ -120,12 +120,18 @@ Base URL: `KMS_API_URL` (default `http://127.0.0.1:4000`).
 | Tool                        | Route                            |
 | --------------------------- | -------------------------------- |
 | `kms_hello`                 | `GET /`                          |
-| `kms_create_key`            | `POST /createKey`                |
+| `kms_create_key`            | `POST /createKey` (optional `algorithm`) |
 | `kms_sign_transaction_hash` | `POST /signTransactionHash`      |
 | `kms_sign_transaction`      | `POST /signTransaction`          |
 | `kms_verify_signature`      | `GET /verifySignature`           |
 | `kms_delete_key`            | `DELETE /deleteKey`              |
 | `kms_list_keys`             | `GET /listKeys`                  |
+| `kms_signing_profiles`      | `GET /signingProfiles`           |
+| `kms_create_generic_key`    | `POST /keys`                     |
+| `kms_generic_sign`          | `POST /sign`                     |
+| `kms_generic_verify`        | `POST /verify`                   |
+| `kms_list_generic_keys`     | `GET /keys`                      |
+| `kms_delete_generic_key`    | `DELETE /keys`                   |
 | `kms_openapi`               | `GET /docs/openapi.json` summary |
 
 ## Examples (humans / CI)

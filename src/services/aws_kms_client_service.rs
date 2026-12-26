@@ -1,6 +1,12 @@
 use crate::{
     config::{AwsConfig, HashType},
-    services::{keys_service::KeyEntry, kms_client_service::KmsClientService},
+    services::{
+        keys_service::KeyEntry,
+        kms_client_service::KmsClientService,
+        signing_profile::{
+            GENERIC_ALIAS_PREFIX, GenericMessageType, SigningProfile, looks_like_key_id,
+        },
+    },
 };
 use aws_config::SdkConfig;
 use aws_credential_types::Credentials;
@@ -208,6 +214,7 @@ impl KmsClientService for AWSKmsClientService {
 
         // Resolve key to key ID
         let key_metadata = self.describe_key_metadata(kms_client, key).await?;
+        Self::ensure_chain_profile(&key_metadata)?;
         let key_id = key_metadata.key_id;
 
         let data = hex::decode(transaction_hash_hex).map_err(|e| {
@@ -256,6 +263,7 @@ impl KmsClientService for AWSKmsClientService {
 
         // Resolve key to key ID
         let key_metadata = self.describe_key_metadata(kms_client, key).await?;
+        Self::ensure_chain_profile(&key_metadata)?;
         let key_id = key_metadata.key_id;
 
         // Decode the digest hex to bytes
@@ -377,6 +385,15 @@ impl KmsClientService for AWSKmsClientService {
                     continue;
                 }
 
+                // Chain listKeys stays secp256k1-only so existing callers keep
+                // the compressed public-key / address contract.
+                if key_metadata.key_spec.as_ref() != Some(&KeySpec::EccSecgP256K1) {
+                    continue;
+                }
+                if address_is_generic_alias(&alias_name) {
+                    continue;
+                }
+
                 let address = alias_name.trim_start_matches("alias/").to_string();
                 let public_key_base64 = self.get_public_key_base64(kms_client, &key_id).await?;
 
@@ -494,6 +511,264 @@ impl AWSKmsClientService {
             format!("alias/{alias}")
         }
     }
+
+    fn resolve_key_ref(key: &str) -> String {
+        let trimmed = key.trim();
+        if trimmed.starts_with("alias/")
+            || trimmed.starts_with("arn:")
+            || looks_like_key_id(trimmed)
+        {
+            trimmed.to_string()
+        } else {
+            format!("alias/{trimmed}")
+        }
+    }
+
+    fn ensure_chain_profile(metadata: &KeyMetadata) -> crate::Result<()> {
+        let spec = metadata
+            .key_spec
+            .as_ref()
+            .map_or("ECC_SECG_P256K1", aws_sdk_kms::types::KeySpec::as_str);
+        SigningProfile::from_key_spec(spec)?.ensure_chain_compatible()
+    }
+
+    fn profile_from_metadata(metadata: &KeyMetadata) -> crate::Result<SigningProfile> {
+        let spec = metadata
+            .key_spec
+            .as_ref()
+            .map_or("ECC_SECG_P256K1", |s| s.as_str());
+        SigningProfile::from_key_spec(spec)
+    }
+
+    fn signing_algorithm_spec(profile: SigningProfile) -> crate::Result<SigningAlgorithmSpec> {
+        match profile {
+            SigningProfile::Secp256k1 => Ok(SigningAlgorithmSpec::EcdsaSha256),
+            SigningProfile::P521 => Ok(SigningAlgorithmSpec::EcdsaSha512),
+            SigningProfile::MlDsa65 => Err(crate::KmsError::UnsupportedProfile {
+                profile: profile.as_str().to_string(),
+                reason: crate::services::signing_profile::ML_DSA_65_UNSUPPORTED_REASON.into(),
+            }),
+        }
+    }
+
+    fn key_spec_for(profile: SigningProfile) -> crate::Result<KeySpec> {
+        match profile {
+            SigningProfile::Secp256k1 => Ok(KeySpec::EccSecgP256K1),
+            SigningProfile::P521 => Ok(KeySpec::EccNistP521),
+            SigningProfile::MlDsa65 => Err(crate::KmsError::UnsupportedProfile {
+                profile: profile.as_str().to_string(),
+                reason: crate::services::signing_profile::ML_DSA_65_UNSUPPORTED_REASON.into(),
+            }),
+        }
+    }
+
+    const fn message_type_for(message_type: GenericMessageType) -> MessageType {
+        match message_type {
+            GenericMessageType::Raw => MessageType::Raw,
+            GenericMessageType::Digest => MessageType::Digest,
+        }
+    }
+
+    async fn describe_generic_metadata(
+        &self,
+        kms_client: &aws_sdk_kms::Client,
+        key: &str,
+    ) -> crate::Result<KeyMetadata> {
+        let key_ref = Self::resolve_key_ref(key);
+        let output = kms_client
+            .describe_key()
+            .key_id(&key_ref)
+            .send()
+            .await
+            .map_err(|e| {
+                let msg = format!("Failed to describe key {key_ref}: {e:?}");
+                error!("{}", msg);
+                crate::KmsError::Msg(msg)
+            })?;
+        output.key_metadata.ok_or(crate::KmsError::KeyNotFound)
+    }
+
+    /// Create an opt-in generic key for an enabled signing profile.
+    ///
+    /// # Errors
+    ///
+    /// Returns profile, KMS, or alias errors.
+    pub async fn create_generic_key(
+        &self,
+        profile: SigningProfile,
+    ) -> crate::Result<(String, String, String)> {
+        let profile = profile.ensure_enabled()?;
+        let kms_client = &self.create;
+        let create_key_output = kms_client
+            .create_key()
+            .description(format!("{} generic key", profile.as_str()))
+            .key_usage(KeyUsageType::SignVerify)
+            .origin(OriginType::AwsKms)
+            .key_spec(Self::key_spec_for(profile)?)
+            .send()
+            .await
+            .map_err(|e| {
+                let msg = format!("Error creating {} key: {e:?}", profile.as_str());
+                error!("{}", &msg);
+                crate::KmsError::Msg(msg)
+            })?;
+
+        let key_id = create_key_output
+            .key_metadata
+            .map(|meta| meta.key_id)
+            .ok_or(crate::KmsError::MissingKeyId)?;
+        let alias = crate::services::signing_profile::generic_alias(&key_id);
+        self.create_alias(&key_id, &alias).await?;
+        let public_key_base64 = self.get_public_key_base64(kms_client, &key_id).await?;
+        Ok((key_id, alias, public_key_base64))
+    }
+
+    /// Resolve a generic key and return `(key_id, alias, profile, public_key_base64)`.
+    ///
+    /// # Errors
+    ///
+    /// Returns lookup or unsupported-profile errors.
+    pub async fn resolve_generic_key(
+        &self,
+        key: &str,
+    ) -> crate::Result<(String, String, SigningProfile, String)> {
+        let metadata = self.describe_generic_metadata(&self.sign, key).await?;
+        let profile = Self::profile_from_metadata(&metadata)?;
+        let public_key_base64 = self
+            .get_public_key_base64(&self.sign, &metadata.key_id)
+            .await?;
+        let alias = if looks_like_key_id(key.trim()) {
+            crate::services::signing_profile::generic_alias(&metadata.key_id)
+        } else {
+            key.trim().trim_start_matches("alias/").to_string()
+        };
+        Ok((metadata.key_id, alias, profile, public_key_base64))
+    }
+
+    /// Sign a RAW message or DIGEST using the key's metadata profile.
+    ///
+    /// # Errors
+    ///
+    /// Returns profile mismatch, disabled profile, or KMS errors.
+    pub async fn sign_generic(
+        &self,
+        key: &str,
+        message: &[u8],
+        message_type: GenericMessageType,
+        requested_algorithm: Option<&str>,
+    ) -> crate::Result<(String, SigningProfile, String)> {
+        let (key_id, _alias, profile, _pk) = self.resolve_generic_key(key).await?;
+        profile.ensure_enabled()?;
+        profile.ensure_matches(requested_algorithm)?;
+        profile.validate_message(message, message_type)?;
+
+        let sign_output = self
+            .sign
+            .sign()
+            .key_id(&key_id)
+            .message(Blob::new(message.to_vec()))
+            .message_type(Self::message_type_for(message_type))
+            .signing_algorithm(Self::signing_algorithm_spec(profile)?)
+            .send()
+            .await
+            .map_err(|e| {
+                let msg = format!("Error calling generic sign on KMS: {e:?}");
+                error!("{}", msg);
+                crate::KmsError::Msg(msg)
+            })?;
+
+        let signature = sign_output.signature.ok_or_else(|| {
+            crate::KmsError::Msg("No signature returned from AWS KMS".to_string())
+        })?;
+        Ok((key_id, profile, STANDARD.encode(signature.as_ref())))
+    }
+
+    /// Verify a RAW message or DIGEST using the key's metadata profile.
+    ///
+    /// # Errors
+    ///
+    /// Returns profile mismatch, disabled profile, or KMS errors.
+    pub async fn verify_generic(
+        &self,
+        key: &str,
+        message: &[u8],
+        message_type: GenericMessageType,
+        signature_der: &[u8],
+        requested_algorithm: Option<&str>,
+    ) -> crate::Result<(String, SigningProfile, bool)> {
+        let (key_id, _alias, profile, _pk) = self.resolve_generic_key(key).await?;
+        profile.ensure_enabled()?;
+        profile.ensure_matches(requested_algorithm)?;
+        profile.validate_message(message, message_type)?;
+
+        let verify_output = self
+            .sign
+            .verify()
+            .key_id(&key_id)
+            .message(Blob::new(message.to_vec()))
+            .message_type(Self::message_type_for(message_type))
+            .signature(Blob::new(signature_der.to_vec()))
+            .signing_algorithm(Self::signing_algorithm_spec(profile)?)
+            .send()
+            .await
+            .map_err(|e| {
+                let msg = format!("Error calling generic verify on KMS: {e:?}");
+                error!("{}", msg);
+                crate::KmsError::Msg(msg)
+            })?;
+        Ok((key_id, profile, verify_output.signature_valid))
+    }
+
+    /// List generic aliases (`generic/…`) and their profiles.
+    ///
+    /// # Errors
+    ///
+    /// Returns KMS list errors.
+    pub async fn list_generic_keys(
+        &self,
+    ) -> crate::Result<Vec<(String, String, SigningProfile, String)>> {
+        let Some(kms_client) = &self.list else {
+            return Ok(Vec::new());
+        };
+        let mut paginator = kms_client.list_aliases().into_paginator().send();
+        let mut results = Vec::new();
+        while let Some(page_result) = paginator.next().await {
+            let page = page_result
+                .map_err(|e| crate::KmsError::Msg(format!("Failed to list aliases: {e:?}")))?;
+            for alias in page.aliases.unwrap_or_default() {
+                let (Some(alias_name), Some(key_id)) = (alias.alias_name, alias.target_key_id)
+                else {
+                    continue;
+                };
+                if !address_is_generic_alias(&alias_name) {
+                    continue;
+                }
+                let metadata = self
+                    .describe_generic_metadata(kms_client, &alias_name)
+                    .await?;
+                let enabled =
+                    metadata.key_state.as_ref() == Some(&aws_sdk_kms::types::KeyState::Enabled);
+                if !enabled {
+                    continue;
+                }
+                let profile = Self::profile_from_metadata(&metadata)?;
+                let public_key_base64 = self.get_public_key_base64(kms_client, &key_id).await?;
+                results.push((
+                    key_id,
+                    alias_name.trim_start_matches("alias/").to_string(),
+                    profile,
+                    public_key_base64,
+                ));
+            }
+        }
+        Ok(results)
+    }
+}
+
+fn address_is_generic_alias(alias_name: &str) -> bool {
+    alias_name
+        .trim_start_matches("alias/")
+        .starts_with(GENERIC_ALIAS_PREFIX)
 }
 
 async fn aws_sdk_config_with_creds(
