@@ -1,5 +1,9 @@
 # kms-secp256k1-api
 
+<p align="center">
+  <img src="images/logo.png" alt="kms-secp256k1-api logo: blue elephant wearing a KMS blanket with a keyhole" width="320" />
+</p>
+
 AWS KMS-backed HTTP API for secp256k1 key operations (Ethereum, Cosmos, Casper) and Docker deployment.
 
 Canonical repo: [Interchouette-ITC/kms-secp256k1-api](https://github.com/Interchouette-ITC/kms-secp256k1-api).
