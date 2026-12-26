@@ -99,7 +99,7 @@ Code: `src/services/casper_keys_service.rs`.
 | Signature | `02` \|\| 64-byte `r\|\|s`. |
 | Other Casper key type | Casper also supports Ed25519 (`01` prefix). **This API cannot create or sign Ed25519 keys.** [Casper accounts and keys](https://docs.casper.network/concepts/accounts-and-keys) (updated 23 Dec 2026). |
 
-**How control moves today.** A Casper account hash is derived from the creating public key. Associated keys and weights can authorize later transactions, including key-management actions, if thresholds allow. That is the in-place path: add a new associated key, raise its weight, then remove the secp256k1 key. Adding an Ed25519 associated key requires a signer this API does not provide.
+**How control moves today.** A Casper account hash is derived from the creating public key. Associated keys and weights can authorize later transactions, including key-management actions, if thresholds allow. That is the in-place path: add a new associated key, raise its weight, then remove the secp256k1 key. Adding an Ed25519 associated key does not require a signature from the new key; the existing authorized key signs the key-management transaction. A separate Ed25519 signer is needed only for later transactions authorized solely by that key.
 
 If Casper retired secp256k1 and the account’s only associated key was that secp256k1 key, the account could not authorize the key-management transaction. Add the replacement associated key **while secp256k1 signing still works**.
 
