@@ -1,23 +1,23 @@
 # MCP for agents
 
-Rust binary `kms-secp256k1-api-mcp` **v1.2.1** (rmcp), dual transport (stdio / Streamable HTTP).
+Rust binary `kms-secp256k1-api-mcp` **v1.2.5** (rmcp), dual transport (stdio / Streamable HTTP).
 
 **Separate package:** lives in [`mcp/`](../mcp/) - **no dependency** on the `kms-secp256k1-api` library crate. Lifecycle uses Make/Docker; product tools call the HTTP API.
 
-Published image: [`interchouette/kms-secp256k1-api-mcp`](https://hub.docker.com/r/interchouette/kms-secp256k1-api-mcp) (`:1.2.1`, `:latest`, `:dev`).
+Published image: [`interchouette/kms-secp256k1-api-mcp`](https://hub.docker.com/r/interchouette/kms-secp256k1-api-mcp) (`:1.2.5`, `:latest`, `:dev`).
 
 ## Run without compiling
 
 ```bash
 # MCP HTTP sidecar (needs Docker socket + this repo mounted as workspace)
-docker pull interchouette/kms-secp256k1-api-mcp:1.2.1
+docker pull interchouette/kms-secp256k1-api-mcp:1.2.5
 docker run --rm -d --name kms-secp256k1-api-mcp \
   -p 7790:7790 \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v "$PWD":/workspace \
   -e KMS_API_ROOT=/workspace \
   -e KMS_HOST_ROOT="$PWD" \
-  interchouette/kms-secp256k1-api-mcp:1.2.1
+  interchouette/kms-secp256k1-api-mcp:1.2.5
 ```
 
 `KMS_HOST_ROOT` is **required** in the MCP container: absolute host clone path (never `/workspace`, never `/`). Lifecycle **start** tools refuse without it.
@@ -43,7 +43,7 @@ Example Cursor config: [`mcp/mcp.json.example`](../mcp/mcp.json.example).
 | Command                                                | Effect                                                |
 | ------------------------------------------------------ | ----------------------------------------------------- |
 | `make mcp-build`                                       | Host release-build MCP binary                         |
-| `make mcp-docker-build`                                | Build `kms-secp256k1-api-mcp:1.2.1` (+ `:latest`)     |
+| `make mcp-docker-build`                                | Build `kms-secp256k1-api-mcp:1.2.5` (+ `:latest`)     |
 | `make mcp-docker-build-dev`                            | Build `:dev` (Hub + GHCR tags)                        |
 | `make mcp-http`                                        | Pull Hub image (or build) + start sidecar on **7790** |
 | `make mcp-http-stop`                                   | Stop MCP sidecar                                      |

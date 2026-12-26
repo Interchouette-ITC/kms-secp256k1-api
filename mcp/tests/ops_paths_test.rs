@@ -3,8 +3,8 @@ mod common;
 use common::{FakeRepo, run_isolated};
 use kms_secp256k1_api_mcp::ops;
 use kms_secp256k1_api_mcp::paths::{
-    api_base_url, repo_root, COMPOSE_LOCALSTACK, COMPOSE_PROD, COMPOSE_TEST,
-    COMPOSE_TEST_LOCALSTACK, DEFAULT_API_URL, DEFAULT_MCP_URL, DEFAULT_TEST_API_URL,
+    COMPOSE_LOCALSTACK, COMPOSE_PROD, COMPOSE_TEST, COMPOSE_TEST_LOCALSTACK, DEFAULT_API_URL,
+    DEFAULT_MCP_URL, DEFAULT_TEST_API_URL, api_base_url, repo_root,
 };
 
 #[test]

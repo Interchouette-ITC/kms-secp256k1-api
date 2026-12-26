@@ -6,10 +6,10 @@ use std::thread;
 use std::time::Duration;
 
 use crate::paths::{
-    api_log_path, api_pid_path, host_bind_root_is_unsafe, host_repo_root, repo_root, run_dir,
-    unsafe_host_bind_message, API_PROD_CONTAINER, API_TEST_CONTAINER,
-    API_TEST_LOCALSTACK_CONTAINER, COMPOSE_TEST, COMPOSE_TEST_LOCALSTACK, DEFAULT_API_URL,
-    DEFAULT_MCP_URL, DEFAULT_TEST_API_URL, LOCALSTACK_CONTAINER, LOCALSTACK_TEST_CONTAINER,
+    API_PROD_CONTAINER, API_TEST_CONTAINER, API_TEST_LOCALSTACK_CONTAINER, COMPOSE_TEST,
+    COMPOSE_TEST_LOCALSTACK, DEFAULT_API_URL, DEFAULT_MCP_URL, DEFAULT_TEST_API_URL,
+    LOCALSTACK_CONTAINER, LOCALSTACK_TEST_CONTAINER, api_log_path, api_pid_path,
+    host_bind_root_is_unsafe, host_repo_root, repo_root, run_dir, unsafe_host_bind_message,
 };
 
 fn run(cmd: &str, args: &[&str]) -> (i32, String, String) {
