@@ -143,6 +143,13 @@ pub enum KmsError {
     /// Generic message or digest failed profile length / encoding checks.
     #[error("Invalid signing input: {0}")]
     InvalidSigningInput(String),
+
+    /// Generic delete refused a chain key or a key without a real `generic/` alias.
+    #[error("Key '{key}' is not a generic key")]
+    NotGenericKey {
+        /// Alias or key id that was rejected.
+        key: String,
+    },
 }
 
 impl KmsError {
@@ -180,7 +187,8 @@ impl KmsError {
             | Self::UnsupportedProfile { .. }
             | Self::ProfileMismatch { .. }
             | Self::ChainProfileRejected { .. }
-            | Self::InvalidSigningInput(_) => StatusCode::BAD_REQUEST,
+            | Self::InvalidSigningInput(_)
+            | Self::NotGenericKey { .. } => StatusCode::BAD_REQUEST,
             Self::MissingKeyId
             | Self::EmptyPublicKey
             | Self::SigningFailed(_)

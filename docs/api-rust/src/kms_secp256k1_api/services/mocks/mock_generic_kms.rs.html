@@ -218,22 +218,32 @@
 <a href=#218 id=218 data-nosnippet>218</a>    ///
 <a href=#219 id=219 data-nosnippet>219</a>    /// # Errors
 <a href=#220 id=220 data-nosnippet>220</a>    ///
-<a href=#221 id=221 data-nosnippet>221</a>    /// Returns lookup errors other than a missing key.
-<a href=#222 id=222 data-nosnippet>222</a>    </span><span class="kw">pub async fn </span>delete_key(<span class="kw-2">&amp;</span><span class="self">self</span>, key: <span class="kw-2">&amp;</span>str) -&gt; <span class="kw">crate</span>::Result&lt;bool&gt; {
-<a href=#223 id=223 data-nosnippet>223</a>        <span class="kw">let </span>resolved = <span class="kw">match </span><span class="self">self</span>.resolve(key).<span class="kw">await </span>{
-<a href=#224 id=224 data-nosnippet>224</a>            <span class="prelude-val">Ok</span>(resolved) =&gt; resolved,
-<a href=#225 id=225 data-nosnippet>225</a>            <span class="prelude-val">Err</span>(KmsError::KeyNotFound) =&gt; <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="bool-val">false</span>),
-<a href=#226 id=226 data-nosnippet>226</a>            <span class="prelude-val">Err</span>(err) =&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(err),
-<a href=#227 id=227 data-nosnippet>227</a>        };
-<a href=#228 id=228 data-nosnippet>228</a>        <span class="kw">let </span><span class="kw-2">mut </span>keys = <span class="self">self</span>.keys.lock().<span class="kw">await</span>;
-<a href=#229 id=229 data-nosnippet>229</a>        keys.remove(<span class="kw-2">&amp;</span>resolved.key_id);
-<a href=#230 id=230 data-nosnippet>230</a>        keys.remove(<span class="kw-2">&amp;</span>resolved.alias);
-<a href=#231 id=231 data-nosnippet>231</a>        drop(keys);
-<a href=#232 id=232 data-nosnippet>232</a>        <span class="prelude-val">Ok</span>(<span class="bool-val">true</span>)
-<a href=#233 id=233 data-nosnippet>233</a>    }
-<a href=#234 id=234 data-nosnippet>234</a>}
-<a href=#235 id=235 data-nosnippet>235</a>
-<a href=#236 id=236 data-nosnippet>236</a><span class="kw">fn </span>normalize_lookup(key: <span class="kw-2">&amp;</span>str) -&gt; String {
-<a href=#237 id=237 data-nosnippet>237</a>    key.trim().trim_start_matches(<span class="string">"alias/"</span>).to_string()
-<a href=#238 id=238 data-nosnippet>238</a>}
+<a href=#221 id=221 data-nosnippet>221</a>    /// Returns [`KmsError::NotGenericKey`] for non-generic aliases, or lookup errors
+<a href=#222 id=222 data-nosnippet>222</a>    /// other than a missing key.
+<a href=#223 id=223 data-nosnippet>223</a>    </span><span class="kw">pub async fn </span>delete_key(<span class="kw-2">&amp;</span><span class="self">self</span>, key: <span class="kw-2">&amp;</span>str) -&gt; <span class="kw">crate</span>::Result&lt;bool&gt; {
+<a href=#224 id=224 data-nosnippet>224</a>        <span class="kw">let </span>requested = normalize_lookup(key);
+<a href=#225 id=225 data-nosnippet>225</a>        <span class="kw">if </span>!requested.starts_with(GENERIC_ALIAS_PREFIX)
+<a href=#226 id=226 data-nosnippet>226</a>            &amp;&amp; !<span class="kw">crate</span>::services::signing_profile::looks_like_key_id(<span class="kw-2">&amp;</span>requested)
+<a href=#227 id=227 data-nosnippet>227</a>        {
+<a href=#228 id=228 data-nosnippet>228</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(KmsError::NotGenericKey { key: requested });
+<a href=#229 id=229 data-nosnippet>229</a>        }
+<a href=#230 id=230 data-nosnippet>230</a>        <span class="kw">let </span>resolved = <span class="kw">match </span><span class="self">self</span>.resolve(key).<span class="kw">await </span>{
+<a href=#231 id=231 data-nosnippet>231</a>            <span class="prelude-val">Ok</span>(resolved) =&gt; resolved,
+<a href=#232 id=232 data-nosnippet>232</a>            <span class="prelude-val">Err</span>(KmsError::KeyNotFound) =&gt; <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="bool-val">false</span>),
+<a href=#233 id=233 data-nosnippet>233</a>            <span class="prelude-val">Err</span>(err) =&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(err),
+<a href=#234 id=234 data-nosnippet>234</a>        };
+<a href=#235 id=235 data-nosnippet>235</a>        <span class="kw">if </span>!resolved.alias.starts_with(GENERIC_ALIAS_PREFIX) {
+<a href=#236 id=236 data-nosnippet>236</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(KmsError::NotGenericKey { key: requested });
+<a href=#237 id=237 data-nosnippet>237</a>        }
+<a href=#238 id=238 data-nosnippet>238</a>        <span class="kw">let </span><span class="kw-2">mut </span>keys = <span class="self">self</span>.keys.lock().<span class="kw">await</span>;
+<a href=#239 id=239 data-nosnippet>239</a>        keys.remove(<span class="kw-2">&amp;</span>resolved.key_id);
+<a href=#240 id=240 data-nosnippet>240</a>        keys.remove(<span class="kw-2">&amp;</span>resolved.alias);
+<a href=#241 id=241 data-nosnippet>241</a>        drop(keys);
+<a href=#242 id=242 data-nosnippet>242</a>        <span class="prelude-val">Ok</span>(<span class="bool-val">true</span>)
+<a href=#243 id=243 data-nosnippet>243</a>    }
+<a href=#244 id=244 data-nosnippet>244</a>}
+<a href=#245 id=245 data-nosnippet>245</a>
+<a href=#246 id=246 data-nosnippet>246</a><span class="kw">fn </span>normalize_lookup(key: <span class="kw-2">&amp;</span>str) -&gt; String {
+<a href=#247 id=247 data-nosnippet>247</a>    key.trim().trim_start_matches(<span class="string">"alias/"</span>).to_string()
+<a href=#248 id=248 data-nosnippet>248</a>}
 </code></pre></div></section></main></body></html>

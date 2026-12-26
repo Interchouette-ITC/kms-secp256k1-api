@@ -276,7 +276,7 @@ impl GenericSigningService {
         match &self.backend {
             GenericBackend::Mock(mock) => mock.delete_key(key).await,
             GenericBackend::Aws(aws) => {
-                let (_key_id, alias, _profile, _pk) = aws.resolve_generic_key(key).await?;
+                let (_key_id, alias) = aws.require_generic_alias(key).await?;
                 aws.delete_key(&alias).await
             }
         }

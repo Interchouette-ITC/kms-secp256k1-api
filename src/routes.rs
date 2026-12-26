@@ -75,6 +75,39 @@ pub struct CreateKeyResponse {
     pub public_key: String,
 }
 
+/// `POST /createKey` returns the legacy chain shape, or
+/// [`crate::services::generic_signing_service::GenericKeyResponse`] when
+/// `algorithm=p521` is requested.
+#[derive(Serialize, ToSchema)]
+#[serde(untagged)]
+pub enum CreateKeyResult {
+    /// Default secp256k1 chain key.
+    Chain(CreateKeyResponse),
+    /// Opt-in generic key, including P-521.
+    Generic(crate::services::generic_signing_service::GenericKeyResponse),
+}
+
+/// Wrapper returned by `GET /signingProfiles`.
+#[derive(Serialize, ToSchema)]
+pub struct SigningProfilesResponse {
+    /// Allowlisted profiles, including disabled entries.
+    pub profiles: Vec<crate::services::signing_profile::SigningProfileInfo>,
+}
+
+/// Wrapper returned by `GET /keys`.
+#[derive(Serialize, ToSchema)]
+pub struct GenericKeysResponse {
+    /// Generic keys in the `generic/` namespace.
+    pub keys: Vec<crate::services::generic_signing_service::GenericKeyResponse>,
+}
+
+/// Wrapper returned by `DELETE /keys`.
+#[derive(Serialize, ToSchema)]
+pub struct DeleteGenericKeyResponse {
+    /// Whether the generic key was deleted.
+    pub deleted: bool,
+}
+
 #[derive(Deserialize, IntoParams, Default)]
 pub struct CreateKeyQuery {
     /// Optional signing profile. Omitted or `secp256k1` keeps the legacy chain key path.
@@ -103,7 +136,7 @@ fn requested_algorithm(query: &CreateKeyQuery, body: Option<&CreateKeyRequest>) 
         description = "Optional algorithm. Empty body keeps the secp256k1 chain default."
     ),
     responses(
-        (status = 201, description = "Successful key generation", body = CreateKeyResponse),
+        (status = 201, description = "Successful key generation. Default chain keys return CreateKeyResponse; algorithm=p521 returns GenericKeyResponse.", body = CreateKeyResult),
     ),
     tag = "Key Management"
 )]
@@ -117,11 +150,7 @@ pub async fn create_key(
         match crate::services::signing_profile::SigningProfile::parse(algorithm) {
             Ok(profile) if profile.allowed_for_chain() => {}
             Ok(_) | Err(_) => {
-                let created = {
-                    let generic = state.generic_service.lock().await;
-                    generic.create_key(Some(algorithm)).await
-                };
-                return match created {
+                return match state.generic_service.create_key(Some(algorithm)).await {
                     Ok(key) => (StatusCode::CREATED, Json(json!(key))),
                     Err(err) => kms_json_err(&err),
                 };
@@ -454,7 +483,7 @@ pub async fn list_keys(Extension(state): Extension<AppState>) -> impl IntoRespon
     get,
     path = "/signingProfiles",
     responses(
-        (status = 200, description = "Allowlisted signing profiles", body = Vec<crate::services::signing_profile::SigningProfileInfo>),
+        (status = 200, description = "Allowlisted signing profiles", body = SigningProfilesResponse),
     ),
     tag = "Generic Signing"
 )]
@@ -484,11 +513,7 @@ pub async fn create_generic_key(
     body: Option<Json<CreateGenericKeyRequest>>,
 ) -> impl IntoResponse {
     let algorithm = body.and_then(|Json(b)| b.algorithm);
-    let created = {
-        let generic = state.generic_service.lock().await;
-        generic.create_key(algorithm.as_deref()).await
-    };
-    match created {
+    match state.generic_service.create_key(algorithm.as_deref()).await {
         Ok(key) => (StatusCode::CREATED, Json(json!(key))),
         Err(err) => kms_json_err(&err),
     }
@@ -498,17 +523,13 @@ pub async fn create_generic_key(
     get,
     path = "/keys",
     responses(
-        (status = 200, description = "Generic keys", body = Vec<crate::services::generic_signing_service::GenericKeyResponse>),
+        (status = 200, description = "Generic keys", body = GenericKeysResponse),
         (status = 404, description = "Listing of keys feature is disabled"),
     ),
     tag = "Generic Signing"
 )]
 pub async fn list_generic_keys(Extension(state): Extension<AppState>) -> impl IntoResponse {
-    let listed = {
-        let generic = state.generic_service.lock().await;
-        generic.list_keys().await
-    };
-    match listed {
+    match state.generic_service.list_keys().await {
         Ok(keys) => (StatusCode::OK, Json(json!({ "keys": keys }))),
         Err(err) => kms_json_err(&err),
     }
@@ -524,7 +545,7 @@ pub struct DeleteGenericKeyParams {
     path = "/keys",
     params(DeleteGenericKeyParams),
     responses(
-        (status = 200, description = "Key deletion status", body = bool),
+        (status = 200, description = "Key deletion status", body = DeleteGenericKeyResponse),
     ),
     tag = "Generic Signing"
 )]
@@ -532,11 +553,7 @@ pub async fn delete_generic_key(
     Extension(state): Extension<AppState>,
     Query(params): Query<DeleteGenericKeyParams>,
 ) -> impl IntoResponse {
-    let deleted = {
-        let generic = state.generic_service.lock().await;
-        generic.delete_key(params.key.trim()).await
-    };
-    match deleted {
+    match state.generic_service.delete_key(params.key.trim()).await {
         Ok(result) => (StatusCode::OK, Json(json!({ "deleted": result }))),
         Err(err) => kms_json_err(&err),
     }
@@ -567,18 +584,16 @@ pub async fn sign_generic(
     Extension(state): Extension<AppState>,
     Json(body): Json<GenericSignRequest>,
 ) -> impl IntoResponse {
-    let signed = {
-        let generic = state.generic_service.lock().await;
-        generic
-            .sign(
-                &body.key,
-                &body.message,
-                body.message_type.unwrap_or_default(),
-                body.algorithm.as_deref(),
-            )
-            .await
-    };
-    match signed {
+    match state
+        .generic_service
+        .sign(
+            &body.key,
+            &body.message,
+            body.message_type.unwrap_or_default(),
+            body.algorithm.as_deref(),
+        )
+        .await
+    {
         Ok(signed) => (StatusCode::OK, Json(json!(signed))),
         Err(err) => kms_json_err(&err),
     }
@@ -613,20 +628,18 @@ pub async fn verify_generic(
     Extension(state): Extension<AppState>,
     Json(body): Json<GenericVerifyRequest>,
 ) -> impl IntoResponse {
-    let verified = {
-        let generic = state.generic_service.lock().await;
-        generic
-            .verify(
-                &body.key,
-                &body.message,
-                &body.signature,
-                body.message_type.unwrap_or_default(),
-                body.algorithm.as_deref(),
-                body.via_kms.unwrap_or(false),
-            )
-            .await
-    };
-    match verified {
+    match state
+        .generic_service
+        .verify(
+            &body.key,
+            &body.message,
+            &body.signature,
+            body.message_type.unwrap_or_default(),
+            body.algorithm.as_deref(),
+            body.via_kms.unwrap_or(false),
+        )
+        .await
+    {
         Ok(result) => (StatusCode::OK, Json(json!(result))),
         Err(err) => kms_json_err(&err),
     }
@@ -758,9 +771,9 @@ mod tests_routes {
     fn test_state(mock_service: MockKeysService, config: Config) -> AppState {
         AppState {
             keys_service: Arc::new(Mutex::new(Box::new(mock_service))),
-            generic_service: Arc::new(Mutex::new(
+            generic_service: Arc::new(
                 crate::services::generic_signing_service::GenericSigningService::testing(),
-            )),
+            ),
             config,
         }
     }

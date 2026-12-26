@@ -276,7 +276,7 @@
 <a href=#276 id=276 data-nosnippet>276</a>        <span class="kw">match </span><span class="kw-2">&amp;</span><span class="self">self</span>.backend {
 <a href=#277 id=277 data-nosnippet>277</a>            GenericBackend::Mock(mock) =&gt; mock.delete_key(key).<span class="kw">await</span>,
 <a href=#278 id=278 data-nosnippet>278</a>            GenericBackend::Aws(aws) =&gt; {
-<a href=#279 id=279 data-nosnippet>279</a>                <span class="kw">let </span>(_key_id, alias, _profile, _pk) = aws.resolve_generic_key(key).<span class="kw">await</span><span class="question-mark">?</span>;
+<a href=#279 id=279 data-nosnippet>279</a>                <span class="kw">let </span>(_key_id, alias) = aws.require_generic_alias(key).<span class="kw">await</span><span class="question-mark">?</span>;
 <a href=#280 id=280 data-nosnippet>280</a>                aws.delete_key(<span class="kw-2">&amp;</span>alias).<span class="kw">await
 <a href=#281 id=281 data-nosnippet>281</a>            </span>}
 <a href=#282 id=282 data-nosnippet>282</a>        }

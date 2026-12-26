@@ -54,7 +54,7 @@ static VERSION: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
 pub struct AppState {
     pub config: Config,
     pub keys_service: Arc<Mutex<Box<dyn KeysServiceTrait + Send + Sync>>>,
-    pub generic_service: Arc<Mutex<GenericSigningService>>,
+    pub generic_service: Arc<GenericSigningService>,
 }
 
 async fn create_keys_service(
@@ -175,7 +175,7 @@ pub async fn create_app(config: Config) -> crate::Result<Router> {
     let shared_state = AppState {
         config: config.clone(),
         keys_service: Arc::new(Mutex::new(keys_service)),
-        generic_service: Arc::new(Mutex::new(generic_service)),
+        generic_service: Arc::new(generic_service),
     };
 
     let mut app = Router::new()

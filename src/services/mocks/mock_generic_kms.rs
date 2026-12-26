@@ -218,13 +218,23 @@ impl MockGenericKms {
     ///
     /// # Errors
     ///
-    /// Returns lookup errors other than a missing key.
+    /// Returns [`KmsError::NotGenericKey`] for non-generic aliases, or lookup errors
+    /// other than a missing key.
     pub async fn delete_key(&self, key: &str) -> crate::Result<bool> {
+        let requested = normalize_lookup(key);
+        if !requested.starts_with(GENERIC_ALIAS_PREFIX)
+            && !crate::services::signing_profile::looks_like_key_id(&requested)
+        {
+            return Err(KmsError::NotGenericKey { key: requested });
+        }
         let resolved = match self.resolve(key).await {
             Ok(resolved) => resolved,
             Err(KmsError::KeyNotFound) => return Ok(false),
             Err(err) => return Err(err),
         };
+        if !resolved.alias.starts_with(GENERIC_ALIAS_PREFIX) {
+            return Err(KmsError::NotGenericKey { key: requested });
+        }
         let mut keys = self.keys.lock().await;
         keys.remove(&resolved.key_id);
         keys.remove(&resolved.alias);

@@ -645,6 +645,65 @@ impl AWSKmsClientService {
         Ok((metadata.key_id, alias, profile, public_key_base64))
     }
 
+    /// Return the real `generic/` alias that targets `key`.
+    ///
+    /// The alias is read from KMS. A synthesized `generic/{key_id}` is not treated
+    /// as proof that the key belongs to the generic namespace.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`crate::KmsError::NotGenericKey`] when the key has no `generic/`
+    /// alias, or when the caller named a non-generic alias.
+    pub async fn require_generic_alias(&self, key: &str) -> crate::Result<(String, String)> {
+        let requested = key.trim().trim_start_matches("alias/");
+        if !looks_like_key_id(requested) && !requested.starts_with(GENERIC_ALIAS_PREFIX) {
+            return Err(crate::KmsError::NotGenericKey {
+                key: requested.to_string(),
+            });
+        }
+
+        let metadata = self.describe_generic_metadata(&self.sign, key).await?;
+        let key_id = metadata.key_id;
+        let alias = self.find_generic_alias_for_key(&key_id).await?;
+        if !looks_like_key_id(requested) && requested != alias {
+            return Err(crate::KmsError::NotGenericKey {
+                key: requested.to_string(),
+            });
+        }
+        Ok((key_id, alias))
+    }
+
+    async fn find_generic_alias_for_key(&self, key_id: &str) -> crate::Result<String> {
+        let kms_client = self
+            .delete
+            .as_ref()
+            .or(self.list.as_ref())
+            .unwrap_or(&self.sign);
+        let mut paginator = kms_client
+            .list_aliases()
+            .key_id(key_id)
+            .into_paginator()
+            .send();
+        while let Some(page_result) = paginator.next().await {
+            let page = page_result.map_err(|e| {
+                crate::KmsError::Msg(format!("Failed to list aliases for {key_id}: {e:?}"))
+            })?;
+            for alias in page.aliases.unwrap_or_default() {
+                let (Some(alias_name), Some(target_key_id)) =
+                    (alias.alias_name, alias.target_key_id)
+                else {
+                    continue;
+                };
+                if target_key_id == key_id && address_is_generic_alias(&alias_name) {
+                    return Ok(alias_name.trim_start_matches("alias/").to_string());
+                }
+            }
+        }
+        Err(crate::KmsError::NotGenericKey {
+            key: key_id.to_string(),
+        })
+    }
+
     /// Sign a RAW message or DIGEST using the key's metadata profile.
     ///
     /// # Errors

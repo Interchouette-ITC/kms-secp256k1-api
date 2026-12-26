@@ -207,6 +207,66 @@ async fn localstack_or_mock_p521_raw_digest_and_negatives() {
 
 #[tokio::test]
 #[serial]
+async fn generic_delete_rejects_chain_key() {
+    let builder = kms_secp256k1_api::config::ConfigBuilder::new()
+        .with_list_mode(true)
+        .with_delete_mode(true)
+        .with_casper_mode();
+    let config = if crate::common::is_localstack() {
+        crate::common::apply_backend(builder.with_testing_mode(false).with_aws_mode(true)).build()
+    } else {
+        builder.with_testing_mode(true).build()
+    };
+    let (server_handle, base) = crate::common::start_test_server(config).await;
+    let client = reqwest::Client::new();
+
+    let chain: kms_secp256k1_api::routes::CreateKeyResponse = client
+        .post(format!("{base}/createKey"))
+        .send()
+        .await
+        .expect("create chain key")
+        .error_for_status()
+        .expect("create chain status")
+        .json()
+        .await
+        .expect("create chain json");
+
+    let deleted = client
+        .delete(format!("{base}/keys?key={}", chain.address))
+        .send()
+        .await
+        .expect("generic delete chain alias");
+    assert_eq!(
+        deleted.status(),
+        reqwest::StatusCode::BAD_REQUEST,
+        "generic delete must reject a chain-key alias"
+    );
+
+    let listed: serde_json::Value = client
+        .get(format!("{base}/listKeys"))
+        .send()
+        .await
+        .expect("list chain keys")
+        .error_for_status()
+        .expect("list status")
+        .json()
+        .await
+        .expect("list json");
+    let keys = listed["keys"].as_array().expect("keys array");
+    assert!(
+        keys.iter().any(|entry| entry["address"] == chain.address),
+        "chain key must remain after a rejected generic delete"
+    );
+
+    let _ = client
+        .delete(format!("{base}/deleteKey?key={}", chain.address))
+        .send()
+        .await;
+    server_handle.abort();
+}
+
+#[tokio::test]
+#[serial]
 async fn legacy_create_key_stays_secp256k1() {
     let config = crate::common::config_builder().with_casper_mode().build();
     let (server_handle, base) = crate::common::start_test_server(config).await;
