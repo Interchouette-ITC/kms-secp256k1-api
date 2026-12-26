@@ -173,8 +173,7 @@ Use disposable keys and worthless assets until §7 rehearsal has passed.
 
 For each chain mode this deployment runs:
 
-1. List aliases (`LIST_MODE=true` briefly, or AWS `ListAliases`). Skip `alias/aws/`.
-2. For each alias record: alias, KMS key id, key spec, key state, public key, chain address, account-hash (Casper), balances, staking, allowances, pending nonces/sequences, and owners.
+1. Use AWS `ListAliases` (or an equivalent AWS-side inventory) to enumerate all aliases; `/listKeys` is only an enabled-asymmetric-key view and is insufficient for a complete migration inventory. Skip `alias/aws/`.
 3. Mark keys that must keep signing until a named on-chain transaction is final.
 
 `/createKey` does not return `key_id`. Fill that column from KMS, not from the create response.
