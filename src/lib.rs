@@ -4,10 +4,14 @@ compile_error!("Enable at least one chain feature: casper, ethereum, cosmos (or 
 use crate::{
     config::Config,
     routes::{
-        ApiDoc, create_key, delete_key, hello, list_keys, sign_transaction, sign_transaction_hash,
-        verify_signature,
+        ApiDoc, create_generic_key, create_key, delete_generic_key, delete_key, hello,
+        list_generic_keys, list_keys, list_signing_profiles, sign_generic, sign_transaction,
+        sign_transaction_hash, verify_generic, verify_signature,
     },
-    services::{crypto_service::CryptoService, keys_service::KeysServiceTrait},
+    services::{
+        crypto_service::CryptoService, generic_signing_service::GenericSigningService,
+        keys_service::KeysServiceTrait,
+    },
     wasm_loader::WasmLoader,
 };
 use axum::Router;
@@ -50,6 +54,7 @@ static VERSION: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
 pub struct AppState {
     pub config: Config,
     pub keys_service: Arc<Mutex<Box<dyn KeysServiceTrait + Send + Sync>>>,
+    pub generic_service: Arc<Mutex<GenericSigningService>>,
 }
 
 async fn create_keys_service(
@@ -165,10 +170,12 @@ pub async fn create_app(config: Config) -> crate::Result<Router> {
     let crypto_service = CryptoService::new(&wasm_loader)?;
 
     let keys_service = create_keys_service(&config, crypto_service).await;
+    let generic_service = GenericSigningService::new(&config).await?;
 
     let shared_state = AppState {
         config: config.clone(),
         keys_service: Arc::new(Mutex::new(keys_service)),
+        generic_service: Arc::new(Mutex::new(generic_service)),
     };
 
     let mut app = Router::new()
@@ -176,15 +183,21 @@ pub async fn create_app(config: Config) -> crate::Result<Router> {
         .route("/createKey", post(create_key))
         .route("/signTransactionHash", post(sign_transaction_hash))
         .route("/signTransaction", post(sign_transaction))
-        .route("/verifySignature", get(verify_signature));
+        .route("/verifySignature", get(verify_signature))
+        .route("/signingProfiles", get(list_signing_profiles))
+        .route("/sign", post(sign_generic))
+        .route("/verify", post(verify_generic));
 
-    if config.is_delete_mode() {
-        app = app.route("/deleteKey", delete(delete_key));
-    }
-
+    let mut keys_route = post(create_generic_key);
     if config.is_list_mode() {
+        keys_route = keys_route.get(list_generic_keys);
         app = app.route("/listKeys", get(list_keys));
     }
+    if config.is_delete_mode() {
+        keys_route = keys_route.delete(delete_generic_key);
+        app = app.route("/deleteKey", delete(delete_key));
+    }
+    app = app.route("/keys", keys_route);
 
     app = app.layer(Extension(shared_state));
 
@@ -333,6 +346,32 @@ mod tests_lib {
                     .status(),
                 StatusCode::NOT_FOUND,
                 "Expected /verifySignature route to exist"
+            );
+
+            assert!(
+                oneshot(&app, Method::GET, "/signingProfiles")
+                    .await
+                    .status()
+                    .is_success(),
+                "Expected /signingProfiles route to exist"
+            );
+
+            assert_ne!(
+                oneshot(&app, Method::POST, "/sign").await.status(),
+                StatusCode::NOT_FOUND,
+                "Expected /sign route to exist"
+            );
+
+            assert_ne!(
+                oneshot(&app, Method::POST, "/verify").await.status(),
+                StatusCode::NOT_FOUND,
+                "Expected /verify route to exist"
+            );
+
+            assert_ne!(
+                oneshot(&app, Method::POST, "/keys").await.status(),
+                StatusCode::NOT_FOUND,
+                "Expected /keys route to exist"
             );
 
             assert!(

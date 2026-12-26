@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Allowlisted signing profiles (`secp256k1` default, opt-in `p521`) resolved from key metadata
+- Generic HTTP routes: `/signingProfiles`, `/keys`, `/sign`, `/verify`
+- MCP tools for generic create / sign / verify
+- LocalStack and mock coverage for P-521 RAW, 64-byte DIGEST, wrong-key, and wrong-algorithm checks
+- ML-DSA-65 documented as unsupported on pinned LocalStack 4.14.0, with an extension point
+
 ## [1.2.5] - 2026-12-22
 
 ### Changed

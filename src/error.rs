@@ -114,6 +114,35 @@ pub enum KmsError {
     /// Catch-all for remaining stringly errors; prefer a named variant when touching call sites.
     #[error("{0}")]
     Msg(String),
+
+    /// Client asked for a signing profile that is unknown or not enabled.
+    #[error("Unsupported signing profile '{profile}': {reason}")]
+    UnsupportedProfile {
+        /// Requested profile name.
+        profile: String,
+        /// Why the profile cannot be used.
+        reason: String,
+    },
+
+    /// Client algorithm does not match the key's authoritative profile.
+    #[error("Signing profile mismatch: key uses {expected}, request asked for {requested}")]
+    ProfileMismatch {
+        /// Profile resolved from key metadata.
+        expected: String,
+        /// Profile supplied by the client.
+        requested: String,
+    },
+
+    /// Chain adapters only accept secp256k1 keys.
+    #[error("Key profile '{profile}' cannot be used with chain signing endpoints")]
+    ChainProfileRejected {
+        /// Profile resolved from key metadata.
+        profile: String,
+    },
+
+    /// Generic message or digest failed profile length / encoding checks.
+    #[error("Invalid signing input: {0}")]
+    InvalidSigningInput(String),
 }
 
 impl KmsError {
@@ -147,7 +176,11 @@ impl KmsError {
             | Self::ParseTransaction(_)
             | Self::UnsupportedTxFormat
             | Self::VerificationFailed
-            | Self::VerificationFailedDetail(_) => StatusCode::BAD_REQUEST,
+            | Self::VerificationFailedDetail(_)
+            | Self::UnsupportedProfile { .. }
+            | Self::ProfileMismatch { .. }
+            | Self::ChainProfileRejected { .. }
+            | Self::InvalidSigningInput(_) => StatusCode::BAD_REQUEST,
             Self::MissingKeyId
             | Self::EmptyPublicKey
             | Self::SigningFailed(_)

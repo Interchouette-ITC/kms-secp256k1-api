@@ -27,6 +27,12 @@ fn kms_json_err_msg(err: &KmsError, message: &str) -> (StatusCode, Json<Value>) 
     verify_signature,
     delete_key,
     list_keys,
+    list_signing_profiles,
+    create_generic_key,
+    list_generic_keys,
+    delete_generic_key,
+    sign_generic,
+    verify_generic,
 ))]
 pub struct ApiDoc;
 
@@ -69,15 +75,60 @@ pub struct CreateKeyResponse {
     pub public_key: String,
 }
 
+#[derive(Deserialize, IntoParams, Default)]
+pub struct CreateKeyQuery {
+    /// Optional signing profile. Omitted or `secp256k1` keeps the legacy chain key path.
+    pub algorithm: Option<String>,
+}
+
+#[derive(Deserialize, ToSchema, Default)]
+pub struct CreateKeyRequest {
+    /// Optional signing profile. Omitted or `secp256k1` keeps the legacy chain key path.
+    pub algorithm: Option<String>,
+}
+
+fn requested_algorithm(query: &CreateKeyQuery, body: Option<&CreateKeyRequest>) -> Option<String> {
+    query
+        .algorithm
+        .clone()
+        .or_else(|| body.and_then(|b| b.algorithm.clone()))
+}
+
 #[utoipa::path(
     post,
     path = "/createKey",
+    params(CreateKeyQuery),
+    request_body(
+        content = Option<CreateKeyRequest>,
+        description = "Optional algorithm. Empty body keeps the secp256k1 chain default."
+    ),
     responses(
         (status = 201, description = "Successful key generation", body = CreateKeyResponse),
     ),
     tag = "Key Management"
 )]
-pub async fn create_key(Extension(state): Extension<AppState>) -> impl IntoResponse {
+pub async fn create_key(
+    Extension(state): Extension<AppState>,
+    Query(query): Query<CreateKeyQuery>,
+    body: Option<Json<CreateKeyRequest>>,
+) -> impl IntoResponse {
+    let algorithm = requested_algorithm(&query, body.as_ref().map(|Json(b)| b));
+    if let Some(algorithm) = algorithm.as_deref() {
+        match crate::services::signing_profile::SigningProfile::parse(algorithm) {
+            Ok(profile) if profile.allowed_for_chain() => {}
+            Ok(_) | Err(_) => {
+                let created = {
+                    let generic = state.generic_service.lock().await;
+                    generic.create_key(Some(algorithm)).await
+                };
+                return match created {
+                    Ok(key) => (StatusCode::CREATED, Json(json!(key))),
+                    Err(err) => kms_json_err(&err),
+                };
+            }
+        }
+    }
+
     let mut keys_service = state.keys_service.lock().await;
 
     match keys_service.create_key(&state.config).await {
@@ -399,6 +450,188 @@ pub async fn list_keys(Extension(state): Extension<AppState>) -> impl IntoRespon
     }
 }
 
+#[utoipa::path(
+    get,
+    path = "/signingProfiles",
+    responses(
+        (status = 200, description = "Allowlisted signing profiles", body = Vec<crate::services::signing_profile::SigningProfileInfo>),
+    ),
+    tag = "Generic Signing"
+)]
+pub async fn list_signing_profiles() -> impl IntoResponse {
+    Json(json!({
+        "profiles": crate::services::generic_signing_service::GenericSigningService::profiles()
+    }))
+}
+
+#[derive(Deserialize, ToSchema, Default)]
+pub struct CreateGenericKeyRequest {
+    /// `secp256k1` (default) or `p521`. `ml-dsa-65` is rejected.
+    pub algorithm: Option<String>,
+}
+
+#[utoipa::path(
+    post,
+    path = "/keys",
+    request_body(content = Option<CreateGenericKeyRequest>, description = "Optional algorithm, default secp256k1"),
+    responses(
+        (status = 201, description = "Generic key created", body = crate::services::generic_signing_service::GenericKeyResponse),
+    ),
+    tag = "Generic Signing"
+)]
+pub async fn create_generic_key(
+    Extension(state): Extension<AppState>,
+    body: Option<Json<CreateGenericKeyRequest>>,
+) -> impl IntoResponse {
+    let algorithm = body.and_then(|Json(b)| b.algorithm);
+    let created = {
+        let generic = state.generic_service.lock().await;
+        generic.create_key(algorithm.as_deref()).await
+    };
+    match created {
+        Ok(key) => (StatusCode::CREATED, Json(json!(key))),
+        Err(err) => kms_json_err(&err),
+    }
+}
+
+#[utoipa::path(
+    get,
+    path = "/keys",
+    responses(
+        (status = 200, description = "Generic keys", body = Vec<crate::services::generic_signing_service::GenericKeyResponse>),
+        (status = 404, description = "Listing of keys feature is disabled"),
+    ),
+    tag = "Generic Signing"
+)]
+pub async fn list_generic_keys(Extension(state): Extension<AppState>) -> impl IntoResponse {
+    let listed = {
+        let generic = state.generic_service.lock().await;
+        generic.list_keys().await
+    };
+    match listed {
+        Ok(keys) => (StatusCode::OK, Json(json!({ "keys": keys }))),
+        Err(err) => kms_json_err(&err),
+    }
+}
+
+#[derive(Deserialize, IntoParams)]
+pub struct DeleteGenericKeyParams {
+    pub key: String,
+}
+
+#[utoipa::path(
+    delete,
+    path = "/keys",
+    params(DeleteGenericKeyParams),
+    responses(
+        (status = 200, description = "Key deletion status", body = bool),
+    ),
+    tag = "Generic Signing"
+)]
+pub async fn delete_generic_key(
+    Extension(state): Extension<AppState>,
+    Query(params): Query<DeleteGenericKeyParams>,
+) -> impl IntoResponse {
+    let deleted = {
+        let generic = state.generic_service.lock().await;
+        generic.delete_key(params.key.trim()).await
+    };
+    match deleted {
+        Ok(result) => (StatusCode::OK, Json(json!({ "deleted": result }))),
+        Err(err) => kms_json_err(&err),
+    }
+}
+
+#[derive(Deserialize, ToSchema)]
+pub struct GenericSignRequest {
+    /// Key id or alias.
+    pub key: String,
+    /// Hex-encoded RAW message or DIGEST.
+    pub message: String,
+    /// `RAW` (default) or `DIGEST`.
+    pub message_type: Option<crate::services::signing_profile::GenericMessageType>,
+    /// Optional profile name. Must match the key metadata when present.
+    pub algorithm: Option<String>,
+}
+
+#[utoipa::path(
+    post,
+    path = "/sign",
+    request_body = GenericSignRequest,
+    responses(
+        (status = 200, description = "Signature for the key profile", body = crate::services::generic_signing_service::GenericSignResponse),
+    ),
+    tag = "Generic Signing"
+)]
+pub async fn sign_generic(
+    Extension(state): Extension<AppState>,
+    Json(body): Json<GenericSignRequest>,
+) -> impl IntoResponse {
+    let signed = {
+        let generic = state.generic_service.lock().await;
+        generic
+            .sign(
+                &body.key,
+                &body.message,
+                body.message_type.unwrap_or_default(),
+                body.algorithm.as_deref(),
+            )
+            .await
+    };
+    match signed {
+        Ok(signed) => (StatusCode::OK, Json(json!(signed))),
+        Err(err) => kms_json_err(&err),
+    }
+}
+
+#[derive(Deserialize, ToSchema)]
+pub struct GenericVerifyRequest {
+    /// Key id or alias.
+    pub key: String,
+    /// Hex-encoded RAW message or DIGEST.
+    pub message: String,
+    /// Base64 DER signature.
+    pub signature: String,
+    /// `RAW` (default) or `DIGEST`.
+    pub message_type: Option<crate::services::signing_profile::GenericMessageType>,
+    /// Optional profile name. Must match the key metadata when present.
+    pub algorithm: Option<String>,
+    /// Verify through KMS when true. Default false uses local SPKI verification.
+    pub via_kms: Option<bool>,
+}
+
+#[utoipa::path(
+    post,
+    path = "/verify",
+    request_body = GenericVerifyRequest,
+    responses(
+        (status = 200, description = "Verification result", body = crate::services::generic_signing_service::GenericVerifyResponse),
+    ),
+    tag = "Generic Signing"
+)]
+pub async fn verify_generic(
+    Extension(state): Extension<AppState>,
+    Json(body): Json<GenericVerifyRequest>,
+) -> impl IntoResponse {
+    let verified = {
+        let generic = state.generic_service.lock().await;
+        generic
+            .verify(
+                &body.key,
+                &body.message,
+                &body.signature,
+                body.message_type.unwrap_or_default(),
+                body.algorithm.as_deref(),
+                body.via_kms.unwrap_or(false),
+            )
+            .await
+    };
+    match verified {
+        Ok(result) => (StatusCode::OK, Json(json!(result))),
+        Err(err) => kms_json_err(&err),
+    }
+}
+
 #[cfg(test)]
 mod tests_routes {
     use super::*;
@@ -522,6 +755,16 @@ mod tests_routes {
         }
     }
 
+    fn test_state(mock_service: MockKeysService, config: Config) -> AppState {
+        AppState {
+            keys_service: Arc::new(Mutex::new(Box::new(mock_service))),
+            generic_service: Arc::new(Mutex::new(
+                crate::services::generic_signing_service::GenericSigningService::testing(),
+            )),
+            config,
+        }
+    }
+
     #[tokio::test]
     async fn test_hello_with_custom_message() {
         let params = HelloParams {
@@ -529,10 +772,7 @@ mod tests_routes {
         };
         let mock_service = MockKeysService::default();
         let config = ConfigBuilder::new().with_testing_mode(false).build();
-        let state = AppState {
-            keys_service: Arc::new(Mutex::new(Box::new(mock_service))),
-            config,
-        };
+        let state = test_state(mock_service, config);
 
         let response = hello(Query(params), Extension(state)).await.into_response();
 
@@ -551,10 +791,7 @@ mod tests_routes {
 
         let mock_service = MockKeysService::default();
         let config = ConfigBuilder::new().with_testing_mode(true).build();
-        let state = AppState {
-            keys_service: Arc::new(Mutex::new(Box::new(mock_service))),
-            config,
-        };
+        let state = test_state(mock_service, config);
 
         let response = hello(Query(params), Extension(state)).await.into_response();
 
@@ -569,12 +806,11 @@ mod tests_routes {
     #[tokio::test]
     async fn test_create_key_success() {
         let mock_service = MockKeysService::default();
-        let state = AppState {
-            keys_service: Arc::new(Mutex::new(Box::new(mock_service))),
-            config: Config::default(),
-        };
+        let state = test_state(mock_service, Config::default());
 
-        let response = create_key(Extension(state)).await.into_response();
+        let response = create_key(Extension(state), Query(CreateKeyQuery::default()), None)
+            .await
+            .into_response();
 
         assert_eq!(response.status(), StatusCode::CREATED);
 
@@ -606,10 +842,7 @@ mod tests_routes {
             ],
         };
 
-        let state = AppState {
-            keys_service: Arc::new(Mutex::new(Box::new(mock_service))),
-            config: Config::default(),
-        };
+        let state = test_state(mock_service, Config::default());
 
         let response = list_keys(Extension(state)).await.into_response();
 
@@ -656,10 +889,7 @@ mod tests_routes {
             ],
         };
 
-        let state = AppState {
-            keys_service: Arc::new(Mutex::new(Box::new(mock_service))),
-            config: Config::default(),
-        };
+        let state = test_state(mock_service, Config::default());
 
         let params = DeleteKeyParams {
             key: "address_1".to_string(),
@@ -696,10 +926,7 @@ mod tests_routes {
             ],
         };
 
-        let state = AppState {
-            keys_service: Arc::new(Mutex::new(Box::new(mock_service))),
-            config: Config::default(),
-        };
+        let state = test_state(mock_service, Config::default());
 
         let params = DeleteKeyParams {
             key: "public_key_1".to_string(),
@@ -721,10 +948,7 @@ mod tests_routes {
     async fn test_delete_key_with_none_or_empty_should_fail() {
         let mock_service = MockKeysService { keys: vec![] };
 
-        let state = AppState {
-            keys_service: Arc::new(Mutex::new(Box::new(mock_service))),
-            config: Config::default(),
-        };
+        let state = test_state(mock_service, Config::default());
 
         let params = DeleteKeyParams { key: String::new() };
 
@@ -756,10 +980,7 @@ mod tests_routes {
             }],
         };
 
-        let state = AppState {
-            keys_service: Arc::new(Mutex::new(Box::new(mock_service))),
-            config: Config::default(),
-        };
+        let state = test_state(mock_service, Config::default());
 
         let params = DeleteKeyParams {
             key: "nonexistent".to_string(),
@@ -781,10 +1002,7 @@ mod tests_routes {
     async fn test_verify_signature_basic_success() {
         let mock_service = MockKeysService::default();
 
-        let state = AppState {
-            keys_service: Arc::new(Mutex::new(Box::new(mock_service))),
-            config: Config::default(),
-        };
+        let state = test_state(mock_service, Config::default());
 
         let params = VerifySignatureParams {
             transaction_hash: "abc123".into(),
@@ -807,10 +1025,7 @@ mod tests_routes {
     async fn test_verify_signature_via_kms_success() {
         let mock_service = MockKeysService::default();
 
-        let state = AppState {
-            keys_service: Arc::new(Mutex::new(Box::new(mock_service))),
-            config: Config::default(),
-        };
+        let state = test_state(mock_service, Config::default());
 
         let params = VerifySignatureParams {
             transaction_hash: "abc123".into(),
@@ -833,10 +1048,7 @@ mod tests_routes {
     async fn test_verify_signature_failure() {
         let mock_service = MockKeysService::default();
 
-        let state = AppState {
-            keys_service: Arc::new(Mutex::new(Box::new(mock_service))),
-            config: Config::default(),
-        };
+        let state = test_state(mock_service, Config::default());
 
         let params = VerifySignatureParams {
             transaction_hash: "abc123".into(),
@@ -859,10 +1071,7 @@ mod tests_routes {
     async fn test_sign_transaction_hash_success() {
         let mock_service = MockKeysService::default();
 
-        let state = AppState {
-            keys_service: Arc::new(Mutex::new(Box::new(mock_service))),
-            config: Config::default(),
-        };
+        let state = test_state(mock_service, Config::default());
 
         let query = SignTransactionParams {
             keys: vec!["key1".to_string(), "key2".to_string(), "key1".to_string()],
@@ -893,10 +1102,7 @@ mod tests_routes {
     async fn test_sign_transaction_hash_too_many_keys() {
         let mock_service = MockKeysService::default();
 
-        let state = AppState {
-            keys_service: Arc::new(Mutex::new(Box::new(mock_service))),
-            config: Config::default(),
-        };
+        let state = test_state(mock_service, Config::default());
 
         let mut keys = Vec::new();
         for i in 0..11 {
@@ -922,10 +1128,7 @@ mod tests_routes {
     async fn test_sign_transaction_success() {
         let mock_service = MockKeysService::default();
 
-        let state = AppState {
-            keys_service: Arc::new(Mutex::new(Box::new(mock_service))),
-            config: Config::default(),
-        };
+        let state = test_state(mock_service, Config::default());
 
         let query = SignTransactionParams {
             keys: vec!["keyA".to_string(), "keyB".to_string()],
@@ -955,10 +1158,7 @@ mod tests_routes {
     async fn test_sign_transaction_too_many_keys() {
         let mock_service = MockKeysService::default();
 
-        let state = AppState {
-            keys_service: Arc::new(Mutex::new(Box::new(mock_service))),
-            config: Config::default(),
-        };
+        let state = test_state(mock_service, Config::default());
 
         let query = SignTransactionParams {
             keys: (0..11).map(|i| format!("key{i}")).collect(),
@@ -982,10 +1182,7 @@ mod tests_routes {
     async fn test_sign_transaction_invalid_json() {
         let mock_service = MockKeysService::default();
 
-        let state = AppState {
-            keys_service: Arc::new(Mutex::new(Box::new(mock_service))),
-            config: Config::default(),
-        };
+        let state = test_state(mock_service, Config::default());
 
         let query = SignTransactionParams {
             keys: vec!["keyA".to_string()],
@@ -1012,10 +1209,7 @@ mod tests_routes {
     async fn test_sign_transaction_signature_failure() {
         let mock_service = MockKeysService::default();
 
-        let state = AppState {
-            keys_service: Arc::new(Mutex::new(Box::new(mock_service))),
-            config: Config::default(),
-        };
+        let state = test_state(mock_service, Config::default());
 
         let query = SignTransactionParams {
             keys: vec!["keyA".to_string(), "fail".to_string()],

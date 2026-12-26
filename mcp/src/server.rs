@@ -201,9 +201,90 @@ impl KmsMcp {
         Ok(text_ok(client::hello(message.as_deref()).await))
     }
 
-    #[tool(description = "POST /createKey - create secp256k1 key via KMS/mock")]
-    async fn kms_create_key(&self) -> Result<CallToolResult, McpError> {
-        Ok(text_ok(client::create_key().await))
+    #[tool(
+        description = "POST /createKey - create secp256k1 key via KMS/mock. Optional algorithm=p521 creates a generic P-521 key."
+    )]
+    async fn kms_create_key(
+        &self,
+        Parameters(CreateKeyArgs { algorithm }): Parameters<CreateKeyArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        Ok(text_ok(
+            client::create_key_with_algorithm(algorithm.as_deref()).await,
+        ))
+    }
+
+    #[tool(description = "GET /signingProfiles - allowlisted signing profiles")]
+    async fn kms_signing_profiles(&self) -> Result<CallToolResult, McpError> {
+        Ok(text_ok(client::list_signing_profiles().await))
+    }
+
+    #[tool(description = "POST /keys - opt-in generic key (algorithm: secp256k1 or p521)")]
+    async fn kms_create_generic_key(
+        &self,
+        Parameters(CreateGenericKeyArgs { algorithm }): Parameters<CreateGenericKeyArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        Ok(text_ok(
+            client::create_generic_key(algorithm.as_deref()).await,
+        ))
+    }
+
+    #[tool(description = "POST /sign - generic sign honouring the key metadata profile")]
+    async fn kms_generic_sign(
+        &self,
+        Parameters(GenericSignArgs {
+            key,
+            message,
+            message_type,
+            algorithm,
+        }): Parameters<GenericSignArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        Ok(text_ok(
+            client::sign_generic(
+                &key,
+                &message,
+                message_type.as_deref(),
+                algorithm.as_deref(),
+            )
+            .await,
+        ))
+    }
+
+    #[tool(description = "POST /verify - generic verify honouring the key metadata profile")]
+    async fn kms_generic_verify(
+        &self,
+        Parameters(GenericVerifyArgs {
+            key,
+            message,
+            signature,
+            message_type,
+            algorithm,
+            via_kms,
+        }): Parameters<GenericVerifyArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        Ok(text_ok(
+            client::verify_generic(
+                &key,
+                &message,
+                &signature,
+                message_type.as_deref(),
+                algorithm.as_deref(),
+                via_kms,
+            )
+            .await,
+        ))
+    }
+
+    #[tool(description = "GET /keys - list generic keys (requires LIST_MODE=true)")]
+    async fn kms_list_generic_keys(&self) -> Result<CallToolResult, McpError> {
+        Ok(text_ok(client::list_generic_keys().await))
+    }
+
+    #[tool(description = "DELETE /keys?key=… - delete a generic key (requires DELETE_MODE=true)")]
+    async fn kms_delete_generic_key(
+        &self,
+        Parameters(DeleteGenericKeyArgs { key }): Parameters<DeleteGenericKeyArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        Ok(text_ok(client::delete_generic_key(&key).await))
     }
 
     #[tool(description = "POST /signTransactionHash?keys=… with text/plain hex hash body")]

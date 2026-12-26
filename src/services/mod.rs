@@ -6,6 +6,9 @@ pub mod cosmos_keys_service;
 pub mod crypto_service;
 #[cfg(feature = "ethereum")]
 pub mod ethereum_keys_service;
+pub mod generic_crypto;
+pub mod generic_signing_service;
 pub mod keys_service;
 pub mod kms_client_service;
 pub mod mocks;
+pub mod signing_profile;

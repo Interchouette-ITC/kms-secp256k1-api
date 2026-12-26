@@ -2916,7 +2916,7 @@ dependencies = [
  "cpubits",
  "ecdsa 0.17.1",
  "elliptic-curve 0.14.3",
- "primeorder",
+ "primeorder 0.14.0",
  "sha2 0.11.3",
  "wnaf",
 ]
@@ -2962,11 +2962,13 @@ dependencies = [
  "hyper",
  "k256 0.14.0",
  "once_cell",
+ "p521",
  "regex",
  "reqwest",
  "serde",
  "serde_json",
  "serial_test",
+ "sha2 0.10.9",
  "thiserror 2.0.21",
  "tokio",
  "toml",
@@ -3336,6 +3338,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1a80800c0488c3a21695ea981a54918fbb37abf04f4d0720c453632255e2ff0e"
 
 [[package]]
+name = "p521"
+version = "0.13.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0fc9e2161f1f215afdfce23677034ae137bbd45016a880c2eb3ba8eb95f085b2"
+dependencies = [
+ "base16ct 0.2.0",
+ "ecdsa 0.16.9",
+ "elliptic-curve 0.13.8",
+ "primeorder 0.13.6",
+ "rand_core 0.6.4",
+ "sha2 0.10.9",
+]
+
+[[package]]
 name = "parity-scale-codec"
 version = "3.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3508,6 +3524,15 @@ dependencies = [
  "rand_core 0.10.1",
  "subtle",
  "zeroize",
+]
+
+[[package]]
+name = "primeorder"
+version = "0.13.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "353e1ca18966c16d9deb1c69278edbc5f194139612772bd9537af60ac231e1e6"
+dependencies = [
+ "elliptic-curve 0.13.8",
 ]
 
 [[package]]

@@ -711,7 +711,7 @@ cargo run
 
 ### Key Management
 
-- `POST /createKey` - Create a new keypair
+- `POST /createKey` - Create a new keypair (optional `algorithm=p521` for a generic P-521 key)
 - `DELETE /deleteKey/{key_id}` - Delete a key
 - `GET /listKeys` - List all available keys
 
@@ -720,6 +720,15 @@ cargo run
 - `POST /signTransactionHash` - Sign a transaction hash
 - `POST /signTransaction` - Sign a complete transaction
 - `POST /verifySignature` - Verify a signature
+
+### Generic signing (opt-in)
+
+See [`signing-profiles.md`](signing-profiles.md).
+
+- `GET /signingProfiles` - Allowlisted profiles
+- `POST /keys` - Create a generic key (`secp256k1` or `p521`)
+- `POST /sign` / `POST /verify` - Sign and verify with the key metadata profile
+- `GET /keys` / `DELETE /keys` - List or delete generic keys when list/delete modes are on
 </details>
 
 <details>

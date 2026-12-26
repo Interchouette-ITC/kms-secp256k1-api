@@ -42,8 +42,86 @@ pub async fn hello(message: Option<&str>) -> String {
 }
 
 pub async fn create_key() -> String {
-    let url = format!("{}/createKey", api_base_url().trim_end_matches('/'));
+    create_key_with_algorithm(None).await
+}
+
+pub async fn create_key_with_algorithm(algorithm: Option<&str>) -> String {
+    let mut url = format!("{}/createKey", api_base_url().trim_end_matches('/'));
+    if let Some(algorithm) = algorithm.filter(|s| !s.is_empty()) {
+        url = format!("{url}?algorithm={}", urlencoding_lite(algorithm));
+    }
     text_or_err(client().post(&url).send().await).await
+}
+
+pub async fn create_generic_key(algorithm: Option<&str>) -> String {
+    let url = format!("{}/keys", api_base_url().trim_end_matches('/'));
+    let body = serde_json::json!({ "algorithm": algorithm.unwrap_or("secp256k1") });
+    text_or_err(client().post(&url).json(&body).send().await).await
+}
+
+pub async fn list_signing_profiles() -> String {
+    let url = format!("{}/signingProfiles", api_base_url().trim_end_matches('/'));
+    text_or_err(client().get(&url).send().await).await
+}
+
+pub async fn sign_generic(
+    key: &str,
+    message: &str,
+    message_type: Option<&str>,
+    algorithm: Option<&str>,
+) -> String {
+    let url = format!("{}/sign", api_base_url().trim_end_matches('/'));
+    let mut body = serde_json::json!({
+        "key": key,
+        "message": message,
+    });
+    if let Some(message_type) = message_type {
+        body["message_type"] = serde_json::Value::String(message_type.to_string());
+    }
+    if let Some(algorithm) = algorithm {
+        body["algorithm"] = serde_json::Value::String(algorithm.to_string());
+    }
+    text_or_err(client().post(&url).json(&body).send().await).await
+}
+
+pub async fn verify_generic(
+    key: &str,
+    message: &str,
+    signature: &str,
+    message_type: Option<&str>,
+    algorithm: Option<&str>,
+    via_kms: Option<bool>,
+) -> String {
+    let url = format!("{}/verify", api_base_url().trim_end_matches('/'));
+    let mut body = serde_json::json!({
+        "key": key,
+        "message": message,
+        "signature": signature,
+    });
+    if let Some(message_type) = message_type {
+        body["message_type"] = serde_json::Value::String(message_type.to_string());
+    }
+    if let Some(algorithm) = algorithm {
+        body["algorithm"] = serde_json::Value::String(algorithm.to_string());
+    }
+    if let Some(via_kms) = via_kms {
+        body["via_kms"] = serde_json::Value::Bool(via_kms);
+    }
+    text_or_err(client().post(&url).json(&body).send().await).await
+}
+
+pub async fn list_generic_keys() -> String {
+    let url = format!("{}/keys", api_base_url().trim_end_matches('/'));
+    text_or_err(client().get(&url).send().await).await
+}
+
+pub async fn delete_generic_key(key: &str) -> String {
+    let url = format!(
+        "{}/keys?key={}",
+        api_base_url().trim_end_matches('/'),
+        urlencoding_lite(key)
+    );
+    text_or_err(client().delete(&url).send().await).await
 }
 
 pub async fn sign_transaction_hash(keys: &str, hash_hex: &str) -> String {

@@ -60,6 +60,7 @@ The API abstracts cryptographic details, presenting your app with a secure and s
   - GET /verifySignature - verify signatures (optional via KMS)
   - GET /listKeys - list keys (can be disabled)
   - DELETE /deleteKey - delete a key (can be disabled)
+  - GET /signingProfiles, POST /keys, POST /sign, POST /verify - opt-in generic signing
   - GET / - simple hello/health
 
   - OpenAPI / Swagger UI:

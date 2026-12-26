@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["GENERIC_ALIAS_PREFIX","ML_DSA_65_UNSUPPORTED_REASON","PROFILE_ML_DSA_65","PROFILE_P521","PROFILE_SECP256K1"],"enum":["GenericMessageType","SigningProfile"],"fn":["catalog","generic_alias","looks_like_key_id"],"struct":["SigningProfileInfo"]};

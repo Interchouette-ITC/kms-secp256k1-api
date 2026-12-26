@@ -6,10 +6,10 @@ use std::thread;
 use std::time::Duration;
 
 use crate::paths::{
-    api_log_path, api_pid_path, host_bind_root_is_unsafe, host_repo_root, repo_root, run_dir,
-    unsafe_host_bind_message, API_PROD_CONTAINER, API_TEST_CONTAINER,
-    API_TEST_LOCALSTACK_CONTAINER, COMPOSE_TEST, COMPOSE_TEST_LOCALSTACK, DEFAULT_API_URL,
-    DEFAULT_MCP_URL, DEFAULT_TEST_API_URL, LOCALSTACK_CONTAINER, LOCALSTACK_TEST_CONTAINER,
+    API_PROD_CONTAINER, API_TEST_CONTAINER, API_TEST_LOCALSTACK_CONTAINER, COMPOSE_TEST,
+    COMPOSE_TEST_LOCALSTACK, DEFAULT_API_URL, DEFAULT_MCP_URL, DEFAULT_TEST_API_URL,
+    LOCALSTACK_CONTAINER, LOCALSTACK_TEST_CONTAINER, api_log_path, api_pid_path,
+    host_bind_root_is_unsafe, host_repo_root, repo_root, run_dir, unsafe_host_bind_message,
 };
 
 fn run(cmd: &str, args: &[&str]) -> (i32, String, String) {
@@ -144,7 +144,9 @@ pub fn help() -> String {
          - kms_api_start / kms_api_stop (host cargo, mock)\n\
          - kms_stack_start / kms_stack_stop (LocalStack + API compose on :4001)\n\
          HTTP tools: kms_hello / kms_create_key / kms_sign_* / kms_verify_signature /\n\
-         kms_delete_key / kms_list_keys / kms_openapi\n\
+         kms_delete_key / kms_list_keys / kms_openapi /\n\
+         kms_signing_profiles / kms_create_generic_key / kms_generic_sign / kms_generic_verify /\n\
+         kms_list_generic_keys / kms_delete_generic_key\n\
          MCP HTTP: {DEFAULT_MCP_URL}\n\
          Default API: {DEFAULT_API_URL} (test compose: {DEFAULT_TEST_API_URL})"
     )

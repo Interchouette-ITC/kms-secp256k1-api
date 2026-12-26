@@ -9,6 +9,7 @@ Canonical repo: [Interchouette-ITC/kms-secp256k1-api](https://github.com/Interch
 | Doc | Description |
 | --- | --- |
 | [`OVERVIEW.md`](OVERVIEW.md) | Product overview, API, Docker, env |
+| [`signing-profiles.md`](signing-profiles.md) | secp256k1 default, opt-in P-521, ML-DSA-65 extension point |
 | [`Tutorial.md`](Tutorial.md) | Tutorial |
 | [`mcp.md`](mcp.md) | MCP sidecar (Make/LocalStack + HTTP tools) |
 | [`CHANGELOG.md`](CHANGELOG.md) | Semver notes |
