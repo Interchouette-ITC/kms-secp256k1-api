@@ -1,6 +1,7 @@
 mod common;
 mod create_keypair;
 mod delete_key;
+mod generic_signing;
 mod hello;
 mod list_keys;
 

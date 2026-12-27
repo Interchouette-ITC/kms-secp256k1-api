@@ -149,6 +149,8 @@ async fn http_initialize_and_tools_list() {
                 .expect("tools array");
             let names: Vec<&str> = tools.iter().filter_map(|t| t["name"].as_str()).collect();
             assert!(names.contains(&"kms_create_key"), "{names:?}");
+            assert!(names.contains(&"kms_generic_sign"), "{names:?}");
+            assert!(names.contains(&"kms_signing_profiles"), "{names:?}");
             assert!(names.contains(&"kms_docker_run_localstack"), "{names:?}");
             assert!(names.contains(&"kms_stack_start"), "{names:?}");
             assert!(

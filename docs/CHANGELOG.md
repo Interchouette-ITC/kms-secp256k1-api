@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Allowlisted signing profiles (`secp256k1` default, opt-in `p521`) resolved from key metadata
+- Generic HTTP routes: `/signingProfiles`, `/keys`, `/sign`, `/verify`
+- MCP tools for generic create / sign / verify
+- LocalStack and mock coverage for P-521 RAW, 64-byte DIGEST, wrong-key, and wrong-algorithm checks
+- ML-DSA-65 documented as unsupported on pinned LocalStack 4.14.0, with an extension point
 - Docs: Bitcoin post-secp256k1 tracking note ([#109](https://github.com/Interchouette-ITC/kms-secp256k1-api/issues/109))
 - Docs: secp256k1 retirement and key-migration runbook ([#110](https://github.com/Interchouette-ITC/kms-secp256k1-api/issues/110))
 
